@@ -8,14 +8,12 @@ import re
 from datetime import datetime, timedelta
 from sqlalchemy import or_
 
-import google.auth.transport.requests
-import google.oauth2.id_token
 from pytz import timezone
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 
 from lib.datatables import get_datatable_parameters, output_datatable_json
-from lib.firebase_auth import firebase_auth
+from lib.firebase_auth import firebase_auth, verificar_token_firebase
 from lib.pwgen import generar_api_key, generar_contrasena
 from lib.safe_next_url import safe_next_url
 from lib.safe_string import CONTRASENA_REGEXP, EMAIL_REGEXP, TOKEN_REGEXP, safe_curp, safe_email, safe_message, safe_string
@@ -31,8 +29,6 @@ from plataforma_web.blueprints.entradas_salidas.models import EntradaSalida
 from plataforma_web.blueprints.modulos.models import Modulo
 from plataforma_web.blueprints.usuarios.forms import AccesoForm, UsuarioNewForm, UsuarioEditForm, UsuarioEditAdminForm, UsuarioSearchForm
 from plataforma_web.blueprints.usuarios.models import Usuario
-
-HTTP_REQUEST = google.auth.transport.requests.Request()
 
 MODULO = "USUARIOS"
 
@@ -55,7 +51,7 @@ def login():
             # Entonces debe ingresar con Google/Microsoft/GitHub
             if re.fullmatch(TOKEN_REGEXP, token) is not None:
                 # Acceso por Firebase Auth
-                claims = google.oauth2.id_token.verify_firebase_token(token, HTTP_REQUEST)
+                claims = verificar_token_firebase(token)
                 if claims:
                     email = claims.get("email", "Unknown")
                     usuario = Usuario.find_by_identity(email)
@@ -157,6 +153,8 @@ def list_inactive():
 
 
 @usuarios.route("/usuarios/buscar", methods=["GET", "POST"])
+@login_required
+@permission_required(MODULO, Permiso.VER)
 def search():
     """Buscar Usuarios"""
     form_search = UsuarioSearchForm()
@@ -203,6 +201,8 @@ def search():
 
 
 @usuarios.route("/usuarios/datatable_json", methods=["GET", "POST"])
+@login_required
+@permission_required(MODULO, Permiso.VER)
 def datatable_json():
     """DataTable JSON para listado de Usuarios"""
     # Tomar parámetros de Datatables
@@ -266,6 +266,7 @@ def datatable_json():
 
 
 @usuarios.route("/usuarios/list_usuarios_json/", methods=["POST"])
+@login_required
 def list_usuarios_json():
     """Listado de Usuarios"""
 
